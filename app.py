@@ -1,11 +1,35 @@
-import time # Import the time module to use the sleep function
-import redis # Import the redis module to interact with Redis
-cache = redis.Redis(host='redis-db' , port=6379) # Create a Redis client that connects to the Redis server at the specified host and port
+import redis
+import os
 
-def get_hit_count(): 
-    return cache.incr('hits') # Increment the 'hits' key in Redis and return the new value
-while True: 
-    count = get_hit_count() 
-    print(f"Solar Data Recieved! Total readings: {count}")
-    time.sleep(5) # Sleep for 5 seconds before the next iteration of the loop
+def send_to_redis(redis_client, data):
+    """
+    فانكشن بتبعت بيانات الطاقة لـ Redis.
+    redis_client: ده اللي بنحقنه سواء حقيقي أو Mock.
+    data: قاموس فيه القراءات (الجهد والتيار).
+    """
+    try:
+        # تأكد إن البيانات منطقية (مثلاً تيار مش بالسالب)
+        if data.get('current', 0) < 0 or data.get('voltage', 0) < 0:
+            print("خطأ: قراءات سالبة غير منطقية!")
+            return False
+        
+        # بنخزن البيانات في Redis (مثلاً بصيغة Key-Value)
+        # استخدمنا f-string عشان نخلي الـ Key فيه Voltage للتوضيح
+        redis_client.set("solar_status", str(data))
+        return True
+    except Exception as e:
+        print(f"فشل الاتصال بـ Redis: {e}")
+        return False
+
+if __name__ == "__main__":
+    # الجزء ده بيشتغل بس لما تشغل الملف ده مباشرة مش وقت الـ Test
+    # بنعرف الـ Client الحقيقي هنا
+    r_client = redis.Redis(host='localhost', port=6379, db=0)
     
+    # قراءة تجريبية
+    my_data = {"voltage": 225, "current": 4.8}
+    
+    if send_to_redis(r_client, my_data):
+        print("تم إرسال البيانات بنجاح! ✅")
+    else:
+        print("فشل الإرسال! ❌")
